@@ -1,0 +1,46 @@
+--- a/modules/lock/LockSurface.qml	2026-11-17 12:04:42.001481219 -0500
++++ b/modules/lock/LockSurface.qml	2026-11-17 12:05:14.293013586 -0500
+@@ -156,11 +156,35 @@
+         }
+     }
+ 
++    // Local patch: a screen whose per-monitor config sets lock.enabled = false
++    // stays black while locked instead of showing a blurred copy of itself.
++    // Key presses are still forwarded, so the password can be typed from any screen.
++    Rectangle {
++        anchors.fill: parent
++        color: "black"
++        visible: !Config.lock.enabled
++
++        Component.onCompleted: {
++            if (visible)
++                forceActiveFocus();
++        }
++        onActiveFocusChanged: {
++            if (visible && !activeFocus)
++                forceActiveFocus();
++        }
++
++        Keys.onPressed: event => {
++            if (!root.unlocking)
++                root.pam.handleKey(event);
++        }
++    }
++
+     Item {
+         id: background
+ 
+         anchors.fill: parent
+         opacity: 0
++        visible: Config.lock.enabled
+ 
+         layer.enabled: true
+         layer.effect: MultiEffect {
+@@ -173,6 +197,7 @@
+ 
+         Loader {
+             anchors.fill: parent
++            active: Config.lock.enabled
+             sourceComponent: Config.lock.useWallpaper ? wallpaperBackground : screencopyBackground
+         }
+     }

@@ -1,0 +1,149 @@
+--- a/modules/drawers/Interactions.qml	2026-12-03 16:43:05.102555366 -0500
++++ b/modules/drawers/Interactions.qml	2026-12-03 16:43:33.236314776 -0500
+@@ -24,6 +24,26 @@
+     property bool utilitiesShortcutActive
+     property bool sidebarShortcutActive
+ 
++    // Local patch: how long (ms) the pointer has to rest in an edge trigger zone
++    // before the dashboard, OSD or utilities panel opens. Closing is not delayed.
++    readonly property int hoverDelay: 250
++
++    function hoverAllowed(): bool {
++        return containsMouse && !fullscreen && !popouts.isDetached;
++    }
++
++    function osdHovered(x: real, y: real): bool {
++        if (panels.sidebar.offsetScale !== 1 && x >= width - panels.sidebar.width * (1 - panels.sidebar.offsetScale))
++            return false;
++        return inRightPanel(panels.osdWrapper, x, y);
++    }
++
++    function stopHoverTimers(): void {
++        dashboardHoverTimer.stop();
++        osdHoverTimer.stop();
++        utilitiesHoverTimer.stop();
++    }
++
+     function withinPanelHeight(panel: Item, x: real, y: real): bool {
+         const panelY = root.borderThickness + panel.y;
+         return y >= panelY - Config.border.rounding && y <= panelY + panel.height + Config.border.rounding;
+@@ -67,6 +87,8 @@
+     onPressed: event => dragStart = Qt.point(event.x, event.y)
+     onContainsMouseChanged: {
+         if (!containsMouse) {
++            stopHoverTimers();
++
+             // Only hide if not activated by shortcut
+             if (!osdShortcutActive) {
+                 screenState.osd = false;
+@@ -124,8 +146,15 @@
+ 
+             // Always update visibility based on hover if not in shortcut mode
+             if (!osdShortcutActive) {
+-                screenState.osd = showOsd;
+-                root.panels.osd.hovered = showOsd;
++                if (!showOsd) {
++                    osdHoverTimer.stop();
++                    screenState.osd = false;
++                    root.panels.osd.hovered = false;
++                } else if (screenState.osd) {
++                    root.panels.osd.hovered = true;
++                } else if (!osdHoverTimer.running) {
++                    osdHoverTimer.start();
++                }
+             } else if (showOsd) {
+                 // If hovering over OSD area while in shortcut mode, transition to hover control
+                 osdShortcutActive = false;
+@@ -163,8 +192,15 @@
+ 
+             // Always update visibility based on hover if not in shortcut mode
+             if (!osdShortcutActive) {
+-                screenState.osd = showOsd;
+-                root.panels.osd.hovered = showOsd;
++                if (!showOsd) {
++                    osdHoverTimer.stop();
++                    screenState.osd = false;
++                    root.panels.osd.hovered = false;
++                } else if (screenState.osd) {
++                    root.panels.osd.hovered = true;
++                } else if (!osdHoverTimer.running) {
++                    osdHoverTimer.start();
++                }
+             } else if (showOsd) {
+                 // If hovering over OSD area while in shortcut mode, transition to hover control
+                 osdShortcutActive = false;
+@@ -216,7 +252,12 @@
+ 
+         // Always update visibility based on hover if not in shortcut mode
+         if (!dashboardShortcutActive) {
+-            screenState.dashboard = showDashboard;
++            if (!showDashboard) {
++                dashboardHoverTimer.stop();
++                screenState.dashboard = false;
++            } else if (!screenState.dashboard && !dashboardHoverTimer.running) {
++                dashboardHoverTimer.start();
++            }
+         } else if (showDashboard) {
+             // If hovering over dashboard area while in shortcut mode, transition to hover control
+             dashboardShortcutActive = false;
+@@ -235,7 +276,12 @@
+ 
+         // Always update visibility based on hover if not in shortcut mode
+         if (!utilitiesShortcutActive) {
+-            screenState.utilities = showUtilities;
++            if (!showUtilities) {
++                utilitiesHoverTimer.stop();
++                screenState.utilities = false;
++            } else if (!screenState.utilities && !utilitiesHoverTimer.running) {
++                utilitiesHoverTimer.start();
++            }
+         } else if (showUtilities) {
+             // If hovering over utilities area while in shortcut mode, transition to hover control
+             utilitiesShortcutActive = false;
+@@ -250,6 +296,46 @@
+         }
+     }
+ 
++    // Local patch: open a hover panel only if the pointer is still in its trigger
++    // zone once the delay has passed. A panel opened this way stays under hover
++    // control, so the shortcut flag is cleared.
++    Timer {
++        id: dashboardHoverTimer
++
++        interval: root.hoverDelay
++        onTriggered: {
++            if (root.hoverAllowed() && !root.dashboardShortcutActive && Config.dashboard.showOnHover && root.inTopPanel(root.panels.dashboard, root.mouseX, root.mouseY)) {
++                root.screenState.dashboard = true;
++                root.dashboardShortcutActive = false;
++            }
++        }
++    }
++
++    Timer {
++        id: osdHoverTimer
++
++        interval: root.hoverDelay
++        onTriggered: {
++            if (root.hoverAllowed() && !root.osdShortcutActive && root.osdHovered(root.mouseX, root.mouseY)) {
++                root.screenState.osd = true;
++                root.osdShortcutActive = false;
++                root.panels.osd.hovered = true;
++            }
++        }
++    }
++
++    Timer {
++        id: utilitiesHoverTimer
++
++        interval: root.hoverDelay
++        onTriggered: {
++            if (root.hoverAllowed() && !root.utilitiesShortcutActive && root.inBottomPanel(root.panels.utilities, root.mouseX, root.mouseY, true)) {
++                root.screenState.utilities = true;
++                root.utilitiesShortcutActive = false;
++            }
++        }
++    }
++
+     // Monitor individual visibility changes
+     Connections {
+         function onLauncherChanged() {

@@ -1,0 +1,9 @@
+Host github.com
+    HostName github.com
+    User git
+    IdentityFile ~/.ssh/id_ed25519_github
+    IdentitiesOnly yes
+    # gnome-keyring's SSH agent (gcr-ssh-agent). Set here because not every
+    # shell on this machine has SSH_AUTH_SOCK pointing at it. %i = user ID.
+    IdentityAgent /run/user/%i/gcr/ssh
+    AddKeysToAgent yes

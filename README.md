@@ -14,6 +14,7 @@ Installing it on a fresh NixOS machine reproduces the whole setup except for app
 | `home/` | User configuration shared by all machines, applied by Home Manager. |
 | `scripts/` | `install.sh` (new machine), `rebuild.sh` (apply changes), `update.sh` (update inputs). |
 | `docs/` | Manual steps after an install. |
+| `.claude/skills/` | A [Claude Code](https://claude.com/claude-code) skill that brings this repository up to date with the machine (see [Syncing changes made on the machine](#syncing-changes-made-on-the-machine)). |
 
 System modules, in `modules/nixos/`:
 
@@ -109,6 +110,25 @@ scripts/rebuild.sh build    # only check that it builds
 Nix only sees files that git tracks, so `git add` new files before rebuilding.
 
 If a change breaks something, the previous system is still there: pick an older generation in the boot menu, or run `sudo nixos-rebuild switch --rollback`.
+
+### Syncing changes made on the machine
+
+Things tried directly on the machine (a package from `nix profile install`, a config file edited in place, a setting changed in an app) are not in the repository until they are written into it. To find them:
+
+```sh
+.claude/skills/sync-from-machine/scripts/inspect.sh
+```
+
+The script changes nothing. It builds the repository's configuration and reports where the machine differs from it: packages, managed files in the home directory, `/etc/nixos`, hardware and monitors.
+
+In Claude Code, opened in this repository, asking to "sync the repo with this machine" runs the `sync-from-machine` skill: it runs the same report, writes the changes worth keeping into the right files, checks that the result builds, and commits. Applying the result (`scripts/rebuild.sh`) stays a separate step.
+
+To try a change to a linked config file without rebuilding each time, swap the link for a writable copy, edit it, and sync afterwards:
+
+```sh
+f=~/.config/caelestia/hypr-user.lua
+cp --remove-destination "$(readlink -f "$f")" "$f" && chmod u+w "$f"
+```
 
 ### Updating
 

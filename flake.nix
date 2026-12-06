@@ -57,8 +57,13 @@
     {
       nixosConfigurations = lib.genAttrs hosts mkHost;
 
+      # `nix fmt`. Generated hardware files are left exactly as
+      # nixos-generate-config wrote them.
       formatter = lib.genAttrs [ "x86_64-linux" "aarch64-linux" ] (
-        system: nixpkgs.legacyPackages.${system}.nixfmt-tree
+        system:
+        nixpkgs.legacyPackages.${system}.nixfmt-tree.override {
+          settings.global.excludes = [ "hosts/*/hardware-configuration.nix" ];
+        }
       );
     };
 }

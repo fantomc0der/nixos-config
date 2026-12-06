@@ -25,7 +25,7 @@ The repository reproduces the system and its configuration. It does not contain 
 
 ## Desktop
 
-- **Monitors.** `hosts/<name>/hypr-host.lua` and `home.nix` name the monitor connectors (`HDMI-A-1`, `DP-1`). On different hardware the names can differ: check with `hyprctl monitors`, edit both files, and run `scripts/rebuild.sh`. Until then Hyprland falls back to automatic placement.
+- **Monitors.** With the two-monitor layout on, `hosts/<name>/home.nix` names the connectors of the main and the portrait screen (`DP-1`, `HDMI-A-1`). On different hardware the names can differ: check with `hyprctl monitors`, edit the two lines, and run `scripts/rebuild.sh`. Until then Hyprland places the screens automatically. The layout assumes two 2560x1440 screens; for other sizes, adjust the positions in `home/caelestia/dual-monitor.nix`. To turn the layout on or off after the install, change `caelestia.dualMonitor.enable` in `hosts/<name>/home.nix`.
 - **Colour scheme.** The first login applies the default Caelestia scheme, which is what the original machine uses. To pick another: `caelestia scheme list`, then `caelestia scheme set -n <name>`.
 - **Wallpaper.** The shell starts with its built-in wallpaper. For others, put images in `~/Pictures/Wallpapers` (not in this repository) and choose one from the shell.
 

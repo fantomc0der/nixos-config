@@ -9,7 +9,7 @@ Installing it on a fresh NixOS machine reproduces the whole setup except for app
 | Path | Contents |
 |---|---|
 | `flake.nix`, `flake.lock` | Entry point, and the exact revision of every input (nixpkgs, Home Manager, Caelestia, ...). |
-| `hosts/<name>/` | One directory per machine: its hardware, boot loader, hostname and monitor layout. |
+| `hosts/<name>/` | One directory per machine: its hardware, boot loader, hostname, and whether it uses the two-monitor layout. |
 | `modules/nixos/` | System configuration shared by all machines. |
 | `home/` | User configuration shared by all machines, applied by Home Manager. |
 | `scripts/` | `install.sh` (new machine), `rebuild.sh` (apply changes), `update.sh` (update inputs). |
@@ -33,7 +33,7 @@ User configuration, in `home/`:
 | File | Contents |
 |---|---|
 | `default.nix` | Entry point; installs Claude Code and herdr. |
-| `caelestia/` | Links the upstream Caelestia dotfiles (Hyprland, fish, foot, btop, ...) into `~/.config`, and holds the personal settings layered on top: `hypr-user.lua`, `hypr-vars.lua`, `user-config.fish` and the shell settings. |
+| `caelestia/` | Links the upstream Caelestia dotfiles (Hyprland, fish, foot, btop, ...) into `~/.config`, and holds the personal settings layered on top: `hypr-user.lua`, `hypr-vars.lua`, `user-config.fish` and the shell settings. Also the optional two-monitor layout (`dual-monitor.nix`). |
 | `git.nix`, `ssh.nix` | Git identity and SSH client config (no keys). |
 | `xdg.nix` | Default applications and home folders. |
 | `app-defaults.nix` | Starting settings for apps that rewrite their own config files (Thunar, herdr). |
@@ -46,11 +46,23 @@ The Hyprland config is the upstream [Caelestia dots](https://github.com/caelesti
 |---|---|
 | A keybind, default app, gap size or other variable from the dots' `variables.lua` | `home/caelestia/hypr-vars.lua` |
 | Anything else in Hyprland (rules, autostart, extra settings) | `home/caelestia/hypr-user.lua` |
-| Monitor layout and workspace placement on one machine | `hosts/<name>/hypr-host.lua` |
+| Whether a machine uses the two-monitor layout, and its connector names | `hosts/<name>/home.nix` |
+| The two-monitor layout itself (positions, rotation, workspace placement) | `home/caelestia/dual-monitor.nix` |
 | Shell settings (bar, idle timeouts, ...) | `caelestia.shellSettings` in `home/caelestia/default.nix`, or `hosts/<name>/home.nix` for one machine |
 | fish | `home/caelestia/user-config.fish` |
 
 The files in `~/.config` are read-only links into the Nix store. Editing them in place does not work, and the shell's settings window cannot save: change the file here and run `scripts/rebuild.sh`.
+
+### Monitors
+
+A machine uses one of two setups, chosen by `caelestia.dualMonitor.enable` in `hosts/<name>/home.nix`:
+
+- **On**: a main screen with a portrait screen to its left. Workspaces 1-9 stay on the main screen and workspace 10 on the portrait one; the portrait screen has no bar and stays black while locked.
+- **Off**: nothing monitor-specific is configured. Hyprland places the screen automatically, and the bar and lock screen show everywhere.
+
+`scripts/install.sh` sets this at install time. To change it later, edit the line and run `scripts/rebuild.sh`.
+
+### Theme files
 
 Theme files (GTK and Qt colours, the btop theme, terminal colours, ...) are not in the repository. `caelestia scheme set` generates them from the chosen colour scheme, and the first login on a new machine generates them for the default scheme.
 
@@ -74,13 +86,13 @@ Theme files (GTK and Qt colours, the btop theme, terminal colours, ...) are not 
    scripts/install.sh
    ```
 
-   It replaces `hosts/nixos/hardware-configuration.nix` with one generated for this machine, builds the system, and sets it as the boot default. The first build downloads several GB and compiles the packages that have no prebuilt binaries (the shell, herdr), so it takes a while.
+   It asks whether to use the two-monitor layout (see [Monitors](#monitors)), suggesting yes when two displays are connected; pass `--dual-monitor` or `--single-monitor` to answer up front. It then replaces `hosts/nixos/hardware-configuration.nix` with one generated for this machine, builds the system, and sets it as the boot default. The first build downloads several GB and compiles the packages that have no prebuilt binaries (the shell, herdr), so it takes a while.
 
    If the disk is encrypted or the installer set up swap, the script points out the settings in `/etc/nixos/configuration.nix` that have to be copied into `hosts/nixos/default.nix` first.
 
 5. Reboot. Log in at the text greeter; Hyprland and the shell start.
 
-6. Commit the new hardware configuration, then go through [docs/post-install.md](docs/post-install.md).
+6. Commit the new hardware configuration (and `hosts/nixos/home.nix`, if the monitor setting changed), then go through [docs/post-install.md](docs/post-install.md).
 
 `scripts/install.sh --help` lists the options. To install as a host other than `nixos`, pass its name: `scripts/install.sh laptop`.
 
@@ -121,8 +133,7 @@ The script updates the lock file, builds the result and lists the package change
 ## Adding another machine
 
 1. Copy `hosts/nixos` to `hosts/<name>` and set `networking.hostName` in its `default.nix` to `<name>`.
-2. Adjust `home.nix` and `hypr-host.lua` for its monitors, or delete `hypr-host.lua` and the lines that refer to it for a single-screen machine.
-3. `git add hosts/<name>`, then on the new machine: `scripts/install.sh <name>`.
+2. `git add hosts/<name>`, then on the new machine: `scripts/install.sh <name>`. It sets the monitor layout in the new host's `home.nix`.
 
 Every directory under `hosts/` becomes a configuration automatically. A machine that should not get everything can import individual files from `modules/nixos/` instead of the whole directory.
 

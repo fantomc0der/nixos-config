@@ -1,5 +1,5 @@
 -- Personal Hyprland config, loaded after the Caelestia dots (which never touch this file).
--- Settings for one machine only (monitors) go in hosts/<name>/hypr-host.lua.
+-- Monitor layout is separate: see the end of this file.
 
 -- NixOS: the dots launch the polkit agent from an Arch-only /usr/lib path,
 -- so start it here instead (wrapper installed by modules/nixos/caelestia).
@@ -47,9 +47,11 @@ hl.config({
     },
 })
 
--- Per-machine settings, when the host provides any.
-local host = io.open(os.getenv("HOME") .. "/.config/caelestia/hypr-host.lua")
-if host then
-    host:close()
-    require("hypr-host")
+-- Monitor layout and workspace placement, when the machine has one configured
+-- (the two-monitor layout in home/caelestia/dual-monitor.nix, switched on per
+-- host). Without it Hyprland places the screens automatically.
+local monitors = io.open(os.getenv("HOME") .. "/.config/caelestia/hypr-monitors.lua")
+if monitors then
+    monitors:close()
+    require("hypr-monitors")
 end

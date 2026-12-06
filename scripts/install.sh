@@ -3,10 +3,11 @@
 # install from the official installer is the expected starting point).
 #
 # What it does:
-#   1. Replaces hosts/<host>/hardware-configuration.nix with one generated
+#   1. Sets whether the machine uses the two-monitor layout.
+#   2. Replaces hosts/<host>/hardware-configuration.nix with one generated
 #      for this machine (disks, kernel modules, CPU).
-#   2. Builds the system and makes it the boot default.
-#   3. Makes sure the user account has a password.
+#   3. Builds the system and makes it the boot default.
+#   4. Makes sure the user account has a password.
 #
 # See README.md for the full walkthrough.
 set -euo pipefail
@@ -18,6 +19,11 @@ Usage: scripts/install.sh [options] [host]
   host               Directory under hosts/ to install (default: nixos).
 
 Options:
+  --dual-monitor     Use the two-monitor layout: a main screen plus a portrait
+                     screen, with workspace 10 pinned to the portrait one.
+  --single-monitor   Leave monitor placement to Hyprland (one screen).
+                     With neither option the script asks, suggesting an
+                     answer from the number of displays connected.
   --keep-hardware    Use the committed hardware-configuration.nix as is.
                      Only correct on the machine it was generated on.
   --switch           Activate the new system immediately instead of on the
@@ -41,12 +47,22 @@ confirm() {
   [[ $reply == [yY]* ]]
 }
 
+# Like confirm, but Enter means yes.
+confirm_default_yes() {
+  local reply
+  read -r -p "$1 [Y/n] " reply
+  [[ $reply != [nN]* ]]
+}
+
 host=nixos
+dual_monitor= # true, false, or empty to ask
 keep_hardware=false
 action=boot
 
 while [ $# -gt 0 ]; do
   case $1 in
+    --dual-monitor) dual_monitor=true ;;
+    --single-monitor) dual_monitor=false ;;
     --keep-hardware) keep_hardware=true ;;
     --switch) action=switch ;;
     -h | --help)
@@ -107,6 +123,47 @@ EOF
   action=switch
 fi
 
+# --- Monitor layout -----------------------------------------------------------
+
+# The choice is one line in the host's home.nix (see
+# home/caelestia/dual-monitor.nix for what it switches on).
+host_home=hosts/$host/home.nix
+setting='caelestia\.dualMonitor\.enable'
+current=$(sed -n "s/^ *$setting = \(true\|false\);.*/\1/p" "$host_home" 2>/dev/null || true)
+
+if [ -z "$current" ]; then
+  [ -z "$dual_monitor" ] ||
+    die "$host_home has no 'caelestia.dualMonitor.enable = ...;' line to change"
+else
+  note "Monitor layout"
+  # Connectors with a display plugged in, e.g. "DP-1 HDMI-A-1".
+  connected=$(grep -lx connected /sys/class/drm/card*-*/status 2>/dev/null |
+    sed 's|.*/card[0-9]*-\(.*\)/status|\1|' | tr '\n' ' ' || true)
+  connected=${connected% }
+  count=$(wc -w <<<"$connected")
+  echo "Displays connected: $count${connected:+ ($connected)}"
+
+  if [ -z "$dual_monitor" ]; then
+    question="Use the two-monitor layout (main screen plus a portrait screen)?"
+    if [ "$count" -ge 2 ]; then
+      confirm_default_yes "$question" && dual_monitor=true || dual_monitor=false
+    else
+      confirm "$question" && dual_monitor=true || dual_monitor=false
+    fi
+  fi
+
+  if [ "$dual_monitor" != "$current" ]; then
+    sed -i "s/^\( *$setting = \)\(true\|false\);/\1$dual_monitor;/" "$host_home"
+    echo "Set caelestia.dualMonitor.enable = $dual_monitor in $host_home. Commit it once the machine is up."
+  fi
+  if $dual_monitor; then
+    echo "Two-monitor layout: on. It expects these connectors (change them in $host_home if they differ):"
+    grep -E '^ *caelestia\.dualMonitor\.(main|portrait) = ' "$host_home" || true
+  else
+    echo "Two-monitor layout: off. Hyprland places the screen automatically."
+  fi
+fi
+
 # --- Hardware configuration ---------------------------------------------------
 
 hardware=hosts/$host/hardware-configuration.nix
@@ -128,7 +185,7 @@ else
   fi
 fi
 # Flakes only see files that git knows about.
-git add "$hardware"
+git add "hosts/$host"
 
 # --- Build and activate ---------------------------------------------------------
 

@@ -27,6 +27,8 @@ let
   json = pkgs.formats.json { };
 in
 {
+  imports = [ ./dual-monitor.nix ];
+
   options.caelestia.shellSettings = lib.mkOption {
     inherit (json) type;
     default = { };

@@ -1,16 +1,14 @@
-# User settings that only make sense on this machine: they name its monitors.
+# User settings that depend on this machine: its monitors.
 { ... }:
 
 {
-  # Monitor layout and workspace-to-monitor assignment.
-  xdg.configFile."caelestia/hypr-host.lua".source = ./hypr-host.lua;
+  # Two-monitor layout (home/caelestia/dual-monitor.nix). Set to false on a
+  # machine with one screen. scripts/install.sh rewrites this line when it is
+  # run with --dual-monitor or --single-monitor, so keep it on one line.
+  caelestia.dualMonitor.enable = true;
 
-  # No bar on the portrait screen.
-  caelestia.shellSettings.bar.excludedScreens = [ "HDMI-A-1" ];
-
-  # The portrait screen stays black while locked instead of showing the lock
-  # screen (needs the caelestia-lock-dark patch, see modules/nixos/caelestia).
-  xdg.configFile."caelestia/monitors/HDMI-A-1/shell.json".text = builtins.toJSON {
-    lock.enabled = false;
-  };
+  # Which connector is which screen; only used while the layout is enabled.
+  # `hyprctl monitors` lists the names on this machine.
+  caelestia.dualMonitor.main = "DP-1";
+  caelestia.dualMonitor.portrait = "HDMI-A-1";
 }

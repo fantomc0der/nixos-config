@@ -17,7 +17,7 @@
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
 
-  # Per-machine user settings (monitor layout).
+  # Per-machine user settings (whether to use the two-monitor layout).
   home-manager.users.${username}.imports = [ ./home.nix ];
 
   # The NixOS release this machine was first installed with. It only tells

@@ -1,8 +1,8 @@
-# Dropbox, with two fixes to the nixpkgs launcher script.
+# Dropbox, with three fixes to the nixpkgs launcher script.
 { pkgs, ... }:
 
 let
-  # Both fixes are spliced in where the launcher says `export BROWSER=firefox`:
+  # The first two are spliced in where the launcher says `export BROWSER=firefox`:
   #
   # 1. Browser: that hard-coded line makes the login page ignore the system
   #    default browser. Point it at xdg-open instead.
@@ -10,15 +10,23 @@ let
   #    "am I already running?" check cannot see into another sandbox, so
   #    launching it twice left two daemons (and two tray icons) fighting over
   #    ~/.dropbox. Refuse to start when a daemon is already up.
+  # 3. Version: on first launch the launcher downloads the exact client version
+  #    nixpkgs pins, and Dropbox refuses sign-in from clients that are too old
+  #    (246 was rejected in December 2026). Download the current client from
+  #    dropbox.com instead. Once installed, the client keeps itself up to date.
   #
-  # If a nixpkgs update changes that line, the replacement silently stops
-  # matching and both fixes are lost (Firefox comes back, duplicates return).
+  # If a nixpkgs update changes either line, its replacement silently stops
+  # matching and the fix is lost (Firefox and duplicates return, or the pinned
+  # version is downloaded again).
   dropbox-patched = pkgs.dropbox.override {
     writeScript =
       name: text:
       pkgs.writeScript name (
         builtins.replaceStrings
-          [ "export BROWSER=firefox" ]
+          [
+            "export BROWSER=firefox"
+            "curl 'https://clientupdates.dropboxstatic.com/dbx-releng/client/dropbox-lnx.x86_64-${pkgs.dropbox.version}.tar.gz'"
+          ]
           [
             ''
               export BROWSER=xdg-open
@@ -31,6 +39,7 @@ let
                   exit 0
               fi
             ''
+            "curl -L 'https://www.dropbox.com/download?plat=lnx.x86_64'"
           ]
           text
       );

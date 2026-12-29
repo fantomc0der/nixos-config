@@ -14,7 +14,13 @@
     # Caelestia desktop shell (and, through its own inputs, the caelestia CLI).
     # Not in nixpkgs. It deliberately keeps its own nixpkgs (unstable) rather
     # than following ours: the shell needs a newer Quickshell/Qt than 26.05 has.
-    caelestia-shell.url = "github:caelestia-dots/shell";
+    caelestia-shell = {
+      url = "github:caelestia-dots/shell";
+      # Quickshell moved from outfoxxed/quickshell to quickshell/quickshell on
+      # its git host; the old address the shell flake still names asks for a
+      # login. Remove once upstream points at the new one.
+      inputs.quickshell.url = "git+https://git.outfoxxed.me/quickshell/quickshell";
+    };
 
     # Caelestia dotfiles (Hyprland, fish, foot, btop, ...). Plain files, linked
     # into ~/.config by home/caelestia. Keep in step with caelestia-shell.

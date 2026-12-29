@@ -33,6 +33,20 @@ hl.on("hyprland.start", function()
     end
 end)
 
+-- Dropbox: start it at login, for the same reason as ExpressVPN above (no XDG
+-- autostart under Hyprland) and with the same wait for the tray. Only once an
+-- account is linked (~/.dropbox/info.json), so a new machine does not open the
+-- sign-in page at every login before Dropbox has been set up.
+hl.on("hyprland.start", function()
+    local linked = io.open(os.getenv("HOME") .. "/.dropbox/info.json")
+    if linked then
+        linked:close()
+        hl.exec_cmd("for i in $(seq 60); do"
+            .. " busctl --user status org.kde.StatusNotifierWatcher >/dev/null 2>&1 && break;"
+            .. " sleep 0.5; done; exec dropbox")
+    end
+end)
+
 -- NixOS: the shell's Quickshell is built against a newer Qt than the system's
 -- qtengine theme plugin, so it cannot load it and falls back to the bare
 -- "hicolor" icon theme. Name the theme directly (keep it in sync with
